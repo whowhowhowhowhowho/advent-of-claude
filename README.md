@@ -1,3 +1,3 @@
-My shot at solving the Advent of Code challenge exclusively with agentic "AI".
+My shot at solving the Advent of Code challenge.
 
-Tests will be defined and the agent confined to reading only the files it needs to. All implementations must be done by the agent.
+This repo includes a setup and skill for Claude to solve this, to see how far it gets. The testing framework comes in handy for solving the challenges by hand as well.
