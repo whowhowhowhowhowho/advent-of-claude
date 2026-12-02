@@ -5,16 +5,19 @@ Layout per puzzle:
     YYYY/dayNN/
         description1.txt  puzzle description for part 1
         description2.txt  puzzle description for part 2 (add once part 2 is unlocked)
-        example.txt       example input (example2.txt optionally overrides it for part 2)
+        example.txt       example input, shared by both parts
+                          (or example1.txt + example2.txt if the parts use different examples)
         expected1.txt     expected example answer for part 1
         expected2.txt     expected example answer for part 2 (add once part 2 is unlocked)
         input.txt         real puzzle input
-        solution.py       written by the agent: part1(text) and part2(text), each returning a number
+        solution.py       your own solution: part1(text) and part2(text), each returning a number
+        claude.py         Claude's solution, same interface (run it with --claude)
 
 Usage:
     python3 aoc.py new 2026 3    scaffold 2026/day03/ with empty puzzle files to fill in
     python3 aoc.py 2026 3        test both parts against the example, then solve input
     python3 aoc.py 2026 3 2      same, but only part 2
+    python3 aoc.py 2026 3 --claude   run Claude's claude.py instead of solution.py
 """
 import importlib.util
 import sys
@@ -41,8 +44,8 @@ def read(path: Path) -> str | None:
     return "\n".join(lines) or None
 
 
-def load_solution(folder: Path):
-    spec = importlib.util.spec_from_file_location(f"{folder.name}_solution", folder / "solution.py")
+def load_solution(folder: Path, filename: str):
+    spec = importlib.util.spec_from_file_location(f"{folder.name}_{Path(filename).stem}", folder / filename)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -57,11 +60,12 @@ def timed(fn, text):
 def run_part(folder: Path, module, part: int) -> bool:
     fn = getattr(module, f"part{part}", None)
     expected = read(folder / f"expected{part}.txt")
-    example = read(folder / f"example{part}.txt") if part == 2 else None
-    example = example if example is not None else read(folder / "example.txt")
+    example = read(folder / f"example{part}.txt")
+    if example is None:
+        example = read(folder / "example.txt")
 
     if fn is None or expected is None or example is None:
-        print(f"{YELLOW}part {part}: skipped (missing part{part}, expected{part}.txt or example.txt){RESET}")
+        print(f"{YELLOW}part {part}: skipped (missing part{part}, expected{part}.txt or example.txt/example{part}.txt){RESET}")
         return False
 
     try:
@@ -93,6 +97,8 @@ def new(year: str, day: str) -> None:
 
 
 def main(argv: list[str]) -> int:
+    use_claude = "--claude" in argv
+    argv = [a for a in argv if a != "--claude"]
     if len(argv) == 3 and argv[0] == "new" and argv[1].isdigit() and argv[2].isdigit():
         new(argv[1], argv[2])
         return 0
@@ -102,10 +108,12 @@ def main(argv: list[str]) -> int:
 
     year, day = argv[:2]
     folder = day_dir(year, day)
-    if not (folder / "solution.py").exists():
-        print(f"{folder.relative_to(ROOT)}/solution.py not found - solve it with: /solve {year} {day}")
+    filename = "claude.py" if use_claude else "solution.py"
+    if not (folder / filename).exists():
+        hint = f"solve it with: /solve {year} {day}" if use_claude else "write it yourself, or run Claude's with --claude"
+        print(f"{folder.relative_to(ROOT)}/{filename} not found - {hint}")
         return 1
-    module = load_solution(folder)
+    module = load_solution(folder, filename)
     parts = [int(argv[2])] if len(argv) > 2 else [1, 2]
     ok = [run_part(folder, module, p) for p in parts]
     return 0 if all(ok) else 1
